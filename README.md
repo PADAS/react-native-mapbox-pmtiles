@@ -93,14 +93,48 @@ For raster files use a `RasterSource` with `tileUrl(name, 'png')` (or `'jpg'`, `
 
 Set `minZoomLevel` / `maxZoomLevel` to the file's zoom range so Mapbox overzooms instead of requesting missing tiles. Vector layers need the file's source-layer names (e.g. from `pmtiles show <file>`).
 
+### Reading a file's header and metadata
+
+`getInfo` returns what the file says about itself, so the source can be set up from the file:
+
+```tsx
+import { RasterLayer, RasterSource } from '@rnmapbox/maps';
+import { getInfo, tileUrl } from '@earthranger/react-native-mapbox-pmtiles';
+
+const info = await getInfo('ncnp');
+// { tileType: 'jpg', minZoom: 8, maxZoom: 16,
+//   bounds: [-122.022, 48.401, -120.948, 48.983], center: [-121.485, 48.692], centerZoom: 8,
+//   metadata: {} }
+
+if (info.tileType === 'unknown') {
+  throw new Error('ncnp.pmtiles: unknown tile type');
+}
+
+// When rendering:
+<RasterSource
+  id="ncnp"
+  tileUrlTemplates={[tileUrl('ncnp', info.tileType)]}
+  tileSize={256}
+  minZoomLevel={info.minZoom}
+  maxZoomLevel={info.maxZoom}
+>
+  <RasterLayer id="ncnp-layer" sourceID="ncnp" />
+</RasterSource>
+```
+
+The header holds the tile type, zoom range, bounds and center. Anything else (name, attribution, `vector_layers`) is in `metadata` only when the tool that wrote the file put it there. Tile size in pixels is in neither, so pass `tileSize` yourself.
+
 ## API
 
 | Export | Description |
 |---|---|
 | `install(directory: string): void` | Registers the interceptor and sets the folder files are read from. Calling it again changes the folder and closes open files. |
 | `tileUrl(name: string, extension: TileExtension): string` | Returns `https://pmtiles.local/<name>/{z}/{x}/{y}.<extension>` for `tileUrlTemplates`. |
+| `getInfo(name: string): Promise<PMTilesInfo>` | Reads the header and metadata of `<directory>/<name>.pmtiles`. Rejects with code `E_PMTILES_NOT_FOUND` when the file is missing or invalid, or before `install`. |
+| `PMTilesInfo` | `{ tileType, minZoom, maxZoom, bounds: [west, south, east, north], center: [lon, lat], centerZoom, metadata }`. `metadata` is `{}` when the file has none or it cannot be read. |
 | `PMTILES_HOST` | `https://pmtiles.local` |
-| `TileExtension` | `'mvt' \| 'pbf' \| 'png' \| 'jpg' \| 'webp'` |
+| `TileExtension` | `'mvt' \| 'pbf' \| 'png' \| 'jpg' \| 'webp' \| 'avif'` |
+| `TileType` | `'mvt' \| 'png' \| 'jpg' \| 'webp' \| 'avif' \| 'unknown'` |
 
 Responses: `200` with the tile and `cache-control: no-store`, `204` when the file has no tile at that position, `404` for a malformed URL or a missing or invalid file.
 
@@ -124,7 +158,7 @@ Logs: `PMTiles served …` in the Xcode console, `adb logcat -s PMTiles` on Andr
 ## Limitations
 
 - **One interceptor per app.** Mapbox allows a single HTTP interceptor. `Mapbox.addCustomHeader` in `@rnmapbox/maps` installs its own and replaces this one.
-- **No file metadata yet.** Bounds, zoom range, tile type and vector layer names must be supplied by the app.
+- **Tile size is not in the file.** `getInfo` reads bounds, zoom range, tile type and the metadata JSON, but the app must still pass `tileSize` to a `RasterSource`.
 - **Files stay open.** Replacing or deleting a file while the app runs keeps serving the old copy until `install` is called again or the app restarts.
 - **Offline base style.** Sources are added on top of the Mapbox style, which must already be cached (or replaced by a local `styleJSON`) for the map to load offline.
 - **Compression:** `gzip` or none. Brotli and Zstandard are not supported.
@@ -140,7 +174,7 @@ Both PMTiles readers are tested against the same fixtures and expected results i
 | `webp-uncompressed.pmtiles` | WebP, no compression anywhere, `minZoom` above 0 |
 | `invalid-magic.pmtiles`, `truncated.pmtiles` | Files that must fail to open |
 
-`expected.json` holds the header values, tile sizes and SHA-256 hashes the readers must produce. It is generated from the tiles `generate.py` writes, not by reading the files back, and the fixtures were checked with the official `pmtiles` Python reader.
+`expected.json` holds the header values, metadata, tile sizes and SHA-256 hashes the readers must produce. It is generated from the tiles `generate.py` writes, not by reading the files back, and the fixtures were checked with the official `pmtiles` Python reader.
 
 ```sh
 yarn test:ios       # swift test (Package.swift builds only the reader)

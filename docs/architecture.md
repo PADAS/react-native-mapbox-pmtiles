@@ -15,7 +15,7 @@ flowchart TB
   end
 
   subgraph Lib["react-native-mapbox-pmtiles"]
-    JS["src/index.ts<br/>install · tileUrl · PMTILES_HOST · TileExtension"]
+    JS["src/index.ts<br/>install · getInfo · tileUrl · PMTILES_HOST · TileExtension"]
     subgraph Native["Native (Swift on iOS / Kotlin on Android)"]
       Module["RNMapboxPMTiles native module"]
       Interceptor["PMTilesInterceptor<br/>claims https://pmtiles.local/"]
@@ -71,8 +71,8 @@ sequenceDiagram
 
 | Path | Role |
 |---|---|
-| `src/index.ts` | JS API: `install(directory)`, `tileUrl(name, ext)`, `PMTILES_HOST`, `TileExtension` type |
-| `ios/RNMapboxPMTiles.swift`, `ios/RNMapboxPMTiles.m` | Native module; `install` registers the interceptor |
+| `src/index.ts` | JS API: `install(directory)`, `getInfo(name)`, `tileUrl(name, ext)`, `PMTILES_HOST`, `TileExtension` / `TileType` / `PMTilesInfo` types |
+| `ios/RNMapboxPMTiles.swift`, `ios/RNMapboxPMTiles.m` | Native module; `install` registers the interceptor, `getInfo` returns an archive's header fields and metadata text |
 | `ios/PMTilesInterceptor.swift` | URL routing, archive registry, HTTP responses |
 | `ios/PMTilesArchive.swift` | PMTiles v3 reader |
 | `android/.../RNMapboxPMTilesModule.kt`, `RNMapboxPMTilesPackage.kt` | Native module and autolinked package |
@@ -87,11 +87,10 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-  Info["getInfo(name)<br/>bounds · zoom · tile type · vector layers"]
   Close["close(name)<br/>before replace or delete"]
   Chain["Chain to an existing interceptor<br/>(e.g. rnmapbox addCustomHeader)"]
   Turbo["TurboModule spec + release"]
 
   classDef planned stroke-dasharray: 5 5
-  class Info,Close,Chain,Turbo planned
+  class Close,Chain,Turbo planned
 ```

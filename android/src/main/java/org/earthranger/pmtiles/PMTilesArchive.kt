@@ -12,6 +12,8 @@ class PMTilesArchive private constructor(
   private val file: RandomAccessFile,
   private val rootOffset: Long,
   private val rootLength: Long,
+  private val metadataOffset: Long,
+  private val metadataLength: Long,
   private val leafOffset: Long,
   private val dataOffset: Long,
   private val internalCompression: Int,
@@ -19,6 +21,9 @@ class PMTilesArchive private constructor(
   val tileType: Int,
   val minZoom: Int,
   val maxZoom: Int,
+  val bounds: DoubleArray,
+  val center: DoubleArray,
+  val centerZoom: Int,
 ) : Closeable {
 
   private class Entry(val tileId: Long, val offset: Long, val length: Long, val runLength: Long)
@@ -34,6 +39,24 @@ class PMTilesArchive private constructor(
       TILE_TYPE_AVIF -> "image/avif"
       else -> "application/octet-stream"
     }
+
+  val tileTypeName: String
+    get() = when (tileType) {
+      TILE_TYPE_MVT -> "mvt"
+      TILE_TYPE_PNG -> "png"
+      TILE_TYPE_JPEG -> "jpg"
+      TILE_TYPE_WEBP -> "webp"
+      TILE_TYPE_AVIF -> "avif"
+      else -> "unknown"
+    }
+
+  @Synchronized
+  fun metadata(): String? {
+    if (metadataLength == 0L) return "{}"
+    val raw = read(metadataOffset, metadataLength) ?: return null
+    val data = (if (internalCompression == COMPRESSION_GZIP) gunzip(raw) else raw) ?: return null
+    return String(data, Charsets.UTF_8)
+  }
 
   @Synchronized
   fun tile(z: Int, x: Long, y: Long): ByteArray? {
@@ -119,6 +142,8 @@ class PMTilesArchive private constructor(
         file = file,
         rootOffset = buffer.getLong(8),
         rootLength = buffer.getLong(16),
+        metadataOffset = buffer.getLong(24),
+        metadataLength = buffer.getLong(32),
         leafOffset = buffer.getLong(40),
         dataOffset = buffer.getLong(56),
         internalCompression = header[97].toInt() and 0xFF,
@@ -126,8 +151,13 @@ class PMTilesArchive private constructor(
         tileType = header[99].toInt() and 0xFF,
         minZoom = header[100].toInt() and 0xFF,
         maxZoom = header[101].toInt() and 0xFF,
+        bounds = doubleArrayOf(degrees(buffer, 102), degrees(buffer, 106), degrees(buffer, 110), degrees(buffer, 114)),
+        center = doubleArrayOf(degrees(buffer, 119), degrees(buffer, 123)),
+        centerZoom = header[118].toInt() and 0xFF,
       )
     }
+
+    private fun degrees(buffer: ByteBuffer, offset: Int): Double = buffer.getInt(offset) / 10_000_000.0
 
     private fun tileId(z: Int, x: Long, y: Long): Long {
       val base = ((1L shl (2 * z)) - 1) / 3

@@ -66,7 +66,7 @@ object PMTilesInterceptor : HttpServiceInterceptorInterface {
   }
 
   @Synchronized
-  private fun archive(name: String): PMTilesArchive? {
+  fun archive(name: String): PMTilesArchive? {
     if (!NAME_PATTERN.matches(name)) return null
     archives[name]?.let { return it }
     val archive = directory?.let { PMTilesArchive.open(File(it, "$name.pmtiles")) } ?: return null

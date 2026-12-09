@@ -53,7 +53,7 @@ final class PMTilesInterceptor: HttpServiceInterceptorInterface {
     ])
   }
 
-  private func archive(named name: String) -> PMTilesArchive? {
+  func archive(named name: String) -> PMTilesArchive? {
     guard !name.isEmpty,
           name.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }) else {
       return nil

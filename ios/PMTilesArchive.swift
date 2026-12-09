@@ -19,8 +19,13 @@ final class PMTilesArchive {
   let tileType: TileType
   let minZoom: UInt8
   let maxZoom: UInt8
+  let bounds: [Double]
+  let center: [Double]
+  let centerZoom: UInt8
   private let rootOffset: UInt64
   private let rootLength: UInt64
+  private let metadataOffset: UInt64
+  private let metadataLength: UInt64
   private let leafOffset: UInt64
   private let dataOffset: UInt64
   private let internalCompression: UInt8
@@ -41,6 +46,8 @@ final class PMTilesArchive {
     self.handle = handle
     rootOffset = Self.uint64(header, at: 8)
     rootLength = Self.uint64(header, at: 16)
+    metadataOffset = Self.uint64(header, at: 24)
+    metadataLength = Self.uint64(header, at: 32)
     leafOffset = Self.uint64(header, at: 40)
     dataOffset = Self.uint64(header, at: 56)
     internalCompression = header[97]
@@ -48,6 +55,9 @@ final class PMTilesArchive {
     tileType = TileType(rawValue: header[99]) ?? .unknown
     minZoom = header[100]
     maxZoom = header[101]
+    bounds = [102, 106, 110, 114].map { Self.degrees(header, at: $0) }
+    centerZoom = header[118]
+    center = [119, 123].map { Self.degrees(header, at: $0) }
   }
 
   deinit {
@@ -63,6 +73,31 @@ final class PMTilesArchive {
     case .avif: return "image/avif"
     case .unknown: return "application/octet-stream"
     }
+  }
+
+  var tileTypeName: String {
+    switch tileType {
+    case .mvt: return "mvt"
+    case .png: return "png"
+    case .jpeg: return "jpg"
+    case .webp: return "webp"
+    case .avif: return "avif"
+    case .unknown: return "unknown"
+    }
+  }
+
+  func metadata() -> String? {
+    lock.lock()
+    defer { lock.unlock() }
+
+    if metadataLength == 0 {
+      return "{}"
+    }
+    guard let raw = read(offset: metadataOffset, length: metadataLength),
+          let data = internalCompression == Self.gzip ? Self.gunzip(raw) : raw else {
+      return nil
+    }
+    return String(data: data, encoding: .utf8)
   }
 
   func tile(z: UInt8, x: UInt32, y: UInt32) -> Data? {
@@ -239,5 +274,11 @@ final class PMTilesArchive {
 
   private static func uint64(_ data: Data, at offset: Int) -> UInt64 {
     data.withUnsafeBytes { UInt64(littleEndian: $0.loadUnaligned(fromByteOffset: offset, as: UInt64.self)) }
+  }
+
+  /// A coordinate stored as a little-endian Int32 of degrees × 10,000,000.
+  private static func degrees(_ data: Data, at offset: Int) -> Double {
+    let value = data.withUnsafeBytes { Int32(littleEndian: $0.loadUnaligned(fromByteOffset: offset, as: Int32.self)) }
+    return Double(value) / 10_000_000
   }
 }
