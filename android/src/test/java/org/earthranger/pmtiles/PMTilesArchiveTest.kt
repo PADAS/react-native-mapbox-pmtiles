@@ -6,6 +6,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.security.MessageDigest
@@ -60,6 +61,31 @@ class PMTilesArchiveTest {
         assertEquals(file, header.getString("contentType"), archive.contentType)
         assertEquals(file, header.getInt("minZoom"), archive.minZoom)
         assertEquals(file, header.getInt("maxZoom"), archive.maxZoom)
+      }
+    }
+  }
+
+  @Test
+  fun info() {
+    val names = mapOf("mvt" to "mvt", "png" to "png", "jpeg" to "jpg", "webp" to "webp", "avif" to "avif")
+    valid().forEach { fixture ->
+      val file = fixture.getString("file")
+      val header = fixture.getJSONObject("header")
+      open(fixture).use { archive ->
+        assertEquals(file, names[header.getString("tileType")], archive.tileTypeName)
+
+        val bounds = header.getJSONArray("bounds")
+        assertEquals(file, 4, archive.bounds.size)
+        for (i in 0 until 4) assertEquals(file, bounds.getDouble(i), archive.bounds[i], 1e-7)
+
+        val center = header.getJSONArray("center")
+        assertEquals(file, 2, archive.center.size)
+        assertEquals(file, center.getDouble(0), archive.center[0], 1e-7)
+        assertEquals(file, center.getDouble(1), archive.center[1], 1e-7)
+        assertEquals(file, center.getInt(2), archive.centerZoom)
+
+        val metadata = JSONObject(archive.metadata()!!)
+        assertTrue(file, metadata.similar(fixture.getJSONObject("metadata")))
       }
     }
   }
