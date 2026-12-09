@@ -4,4 +4,8 @@
 
 RCT_EXTERN_METHOD(install:(NSString *)directory)
 
+RCT_EXTERN_METHOD(getInfo:(NSString *)name
+                  resolver:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject)
+
 @end
