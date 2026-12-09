@@ -1,6 +1,6 @@
 {
   "name": "@earthranger/react-native-mapbox-pmtiles",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Serve tiles from local PMTiles files to Mapbox",
   "main": "src/index.ts",
   "react-native": "src/index.ts",
