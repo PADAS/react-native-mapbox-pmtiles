@@ -8,8 +8,6 @@
 
 Serve tiles from local [PMTiles](https://github.com/protomaps/PMTiles) files to Mapbox in React Native apps built with [`@rnmapbox/maps`](https://github.com/rnmapbox/maps). Works offline, with no tile server and no changes to Mapbox.
 
-> Status: prototype. Vector PMTiles render on iOS and Android. See [Limitations](#limitations).
-
 ## How it works
 
 The library registers a Mapbox HTTP interceptor that answers requests to the reserved host `https://pmtiles.local/<name>/{z}/{x}/{y}.<ext>` by reading the tile from `<directory>/<name>.pmtiles`. Requests to any other host pass through to the network. You point a normal `VectorSource` or `RasterSource` at that URL.
